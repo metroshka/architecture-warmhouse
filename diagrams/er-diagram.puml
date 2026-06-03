@@ -1,0 +1,14 @@
+users "1" -- "0..*" homes : владеет
+homes "1" -- "0..*" rooms : содержит
+homes "1" -- "0..*" devices : содержит
+rooms "0..1" -- "0..*" devices : размещает
+device_types "1" -- "0..*" devices : классифицирует
+devices "1" -- "0..*" telemetry_readings : формирует
+devices "1" -- "0..*" device_commands : получает
+users "1" -- "0..*" device_commands : отправляет
+homes "1" -- "0..*" automation_scenarios : использует
+users "1" -- "0..*" automation_scenarios : создаёт
+automation_scenarios "1" -- "1..*" automation_rules : содержит
+users "1" -- "0..*" notifications : получает
+homes "0..1" -- "0..*" notifications : связано_с
+devices "0..1" -- "0..*" notifications : связано_с

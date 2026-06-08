@@ -1,0 +1,321 @@
+openapi: 3.0.3
+
+info:
+  title: Device Service API
+  description: API микросервиса управления устройствами SaaS-платформы «Тёплый дом».
+  version: 1.0.0
+
+servers:
+  - url: https://api.warmhouse.example.com
+    description: Production API Gateway
+  - url: http://localhost:8080
+    description: Local development
+
+tags:
+  - name: Devices
+    description: Управление устройствами умного дома
+
+paths:
+  /devices:
+    get:
+      tags:
+        - Devices
+      summary: Получить список устройств
+      description: Возвращает список устройств, доступных пользователю. Можно фильтровать по дому и помещению.
+      parameters:
+        - name: homeId
+          in: query
+          required: false
+          description: Идентификатор дома
+          schema:
+            type: string
+            format: uuid
+        - name: roomId
+          in: query
+          required: false
+          description: Идентификатор помещения
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Список устройств успешно получен
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Device"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    post:
+      tags:
+        - Devices
+      summary: Зарегистрировать новое устройство
+      description: Создаёт запись об устройстве и запускает процесс его подключения к дому.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDeviceRequest"
+      responses:
+        "201":
+          description: Устройство успешно создано
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /devices/{deviceId}:
+    get:
+      tags:
+        - Devices
+      summary: Получить устройство по идентификатору
+      description: Возвращает информацию о конкретном устройстве.
+      parameters:
+        - $ref: "#/components/parameters/DeviceId"
+      responses:
+        "200":
+          description: Устройство найдено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    delete:
+      tags:
+        - Devices
+      summary: Удалить устройство
+      description: Удаляет устройство из системы и отвязывает его от дома или помещения.
+      parameters:
+        - $ref: "#/components/parameters/DeviceId"
+      responses:
+        "204":
+          description: Устройство успешно удалено
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /devices/{deviceId}/pair:
+    post:
+      tags:
+        - Devices
+      summary: Подключить устройство
+      description: Запускает или подтверждает процесс самостоятельного подключения устройства пользователем.
+      parameters:
+        - $ref: "#/components/parameters/DeviceId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PairDeviceRequest"
+      responses:
+        "200":
+          description: Процесс подключения выполнен успешно
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /devices/{deviceId}/status:
+    patch:
+      tags:
+        - Devices
+      summary: Обновить статус устройства
+      description: Обновляет статус устройства. Обычно используется внутренними сервисами или интеграционным слоем.
+      parameters:
+        - $ref: "#/components/parameters/DeviceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDeviceStatusRequest"
+      responses:
+        "200":
+          description: Статус устройства обновлён
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  parameters:
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      description: Идентификатор устройства
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    Device:
+      type: object
+      required:
+        - id
+        - homeId
+        - deviceType
+        - name
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "b9b9c6e2-8b3a-4f9f-9c8d-7f21a0d9c111"
+        homeId:
+          type: string
+          format: uuid
+          example: "0c7b391f-25a6-45a5-a7ef-08f1dd2a0001"
+        roomId:
+          type: string
+          format: uuid
+          nullable: true
+          example: "8f1ab8c2-1295-4d25-b822-6c2e7d0e0002"
+        deviceType:
+          type: string
+          enum:
+            - HEATING_MODULE
+            - TEMPERATURE_SENSOR
+            - LIGHT_RELAY
+            - GATE_CONTROLLER
+            - CAMERA
+          example: TEMPERATURE_SENSOR
+        name:
+          type: string
+          example: "Датчик температуры в гостиной"
+        serialNumber:
+          type: string
+          example: "TEMP-ROOM-001"
+        status:
+          $ref: "#/components/schemas/DeviceStatus"
+        firmwareVersion:
+          type: string
+          example: "1.0.3"
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-06-03T10:15:30Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-06-03T10:20:30Z"
+
+    DeviceStatus:
+      type: string
+      description: Статус жизненного цикла устройства
+      enum:
+        - NEW
+        - PAIRING
+        - ACTIVE
+        - INACTIVE
+        - ERROR
+      example: ACTIVE
+
+    CreateDeviceRequest:
+      type: object
+      required:
+        - homeId
+        - deviceType
+        - name
+        - serialNumber
+      properties:
+        homeId:
+          type: string
+          format: uuid
+        roomId:
+          type: string
+          format: uuid
+          nullable: true
+        deviceType:
+          type: string
+          enum:
+            - HEATING_MODULE
+            - TEMPERATURE_SENSOR
+            - LIGHT_RELAY
+            - GATE_CONTROLLER
+            - CAMERA
+        name:
+          type: string
+          example: "Датчик температуры в гостиной"
+        serialNumber:
+          type: string
+          example: "TEMP-ROOM-001"
+
+    PairDeviceRequest:
+      type: object
+      properties:
+        pairingCode:
+          type: string
+          description: Код подключения устройства, если требуется производителем
+          example: "123456"
+
+    UpdateDeviceStatusRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          $ref: "#/components/schemas/DeviceStatus"
+
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          example: DEVICE_NOT_FOUND
+        message:
+          type: string
+          example: Устройство не найдено
+
+  responses:
+    BadRequest:
+      description: Некорректный запрос
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    Unauthorized:
+      description: Пользователь не авторизован
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

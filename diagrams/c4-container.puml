@@ -1,0 +1,62 @@
+@startuml C4_Container_WarmHouse
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Диаграмма контейнеров To-Be системы «Тёплый дом»
+
+Person(user, "Пользователь", "Владелец дома, который управляет устройствами умного дома через веб- или мобильный интерфейс.")
+Person(specialist, "Специалист компании", "Сотрудник поддержки, который помогает пользователям с подключением и эксплуатацией устройств.")
+
+System_Boundary(warmhouse, "SaaS-платформа «Тёплый дом»") {
+    Container(web_app, "Web/Mobile App", "Web / Mobile", "Клиентское приложение для пользователей: управление домом, устройствами, сценариями и просмотр телеметрии.")
+    Container(api_gateway, "API Gateway", "HTTP API", "Единая точка входа во внутренние сервисы платформы. Выполняет маршрутизацию запросов, базовую проверку доступа и ограничение нагрузки.")
+
+    Container(user_service, "User Service", "Go", "Управляет пользователями, аутентификацией, авторизацией, ролями и правами доступа.")
+    Container(home_service, "Home Service", "Go", "Управляет домами, помещениями, зонами и связью пользователей с объектами управления.")
+    Container(device_service, "Device Service", "Go", "Отвечает за регистрацию, подключение и жизненный цикл устройств умного дома.")
+    Container(heating_service, "Heating Service", "Go", "Реализует бизнес-логику управления отоплением: режимы, целевая температура, команды отопительному оборудованию.")
+    Container(telemetry_service, "Telemetry Service", "Go", "Принимает, обрабатывает и предоставляет показания датчиков и состояния устройств.")
+    Container(automation_service, "Automation Service", "Go", "Выполняет пользовательские сценарии и правила автоматизации умного дома.")
+    Container(notification_service, "Notification Service", "Go", "Отправляет пользователям уведомления о событиях, ошибках и важных изменениях состояния устройств.")
+    Container(integration_service, "Integration Service", "Go", "Интеграционный слой для взаимодействия с партнёрскими устройствами и внешними протоколами.")
+
+    ContainerQueue(message_broker, "Message Broker", "Kafka / RabbitMQ", "Асинхронный обмен событиями между сервисами: телеметрия, команды, статусы устройств и уведомления.")
+
+    ContainerDb(user_db, "User DB", "PostgreSQL", "Данные пользователей, ролей и прав доступа.")
+    ContainerDb(home_db, "Home DB", "PostgreSQL", "Данные домов, помещений и связей пользователей с объектами.")
+    ContainerDb(device_db, "Device DB", "PostgreSQL", "Данные устройств, типов устройств, статусов подключения и привязки к домам.")
+    ContainerDb(telemetry_db, "Telemetry DB", "PostgreSQL / TimescaleDB", "Показания датчиков, события устройств и история состояний.")
+}
+
+System_Ext(partner_devices, "Партнёрские устройства", "Датчики температуры, модули отопления, реле света, ворота, камеры и другие устройства умного дома.")
+System_Ext(notification_channels, "Каналы уведомлений", "Email, SMS, push-уведомления или другие внешние каналы доставки сообщений.")
+
+Rel(user, web_app, "Управляет домом и просматривает состояние устройств", "HTTPS")
+Rel(specialist, web_app, "Помогает с поддержкой и настройкой", "HTTPS")
+Rel(web_app, api_gateway, "Отправляет пользовательские запросы", "HTTPS/JSON")
+
+Rel(api_gateway, user_service, "Передаёт запросы пользователей и доступа", "HTTP/JSON")
+Rel(api_gateway, home_service, "Передаёт запросы по домам и помещениям", "HTTP/JSON")
+Rel(api_gateway, device_service, "Передаёт запросы по устройствам", "HTTP/JSON")
+Rel(api_gateway, heating_service, "Передаёт команды управления отоплением", "HTTP/JSON")
+Rel(api_gateway, telemetry_service, "Запрашивает показания и состояния устройств", "HTTP/JSON")
+Rel(api_gateway, automation_service, "Управляет сценариями автоматизации", "HTTP/JSON")
+
+Rel(user_service, user_db, "Читает и записывает данные", "SQL")
+Rel(home_service, home_db, "Читает и записывает данные", "SQL")
+Rel(device_service, device_db, "Читает и записывает данные", "SQL")
+Rel(telemetry_service, telemetry_db, "Сохраняет и читает телеметрию", "SQL")
+
+Rel(device_service, message_broker, "Публикует события подключения и изменения статусов устройств", "Async events")
+Rel(heating_service, message_broker, "Публикует команды управления отоплением", "Async commands")
+Rel(telemetry_service, message_broker, "Публикует события телеметрии", "Async events")
+Rel(automation_service, message_broker, "Подписывается на события и публикует команды сценариев", "Async events/commands")
+Rel(notification_service, message_broker, "Получает события для уведомлений", "Async events")
+
+Rel(integration_service, message_broker, "Получает команды и публикует статусы устройств", "Async events/commands")
+Rel(integration_service, partner_devices, "Взаимодействует с устройствами по стандартным протоколам", "MQTT/HTTP/vendor protocols")
+Rel(notification_service, notification_channels, "Отправляет уведомления", "SMTP/SMS/Push API")
+
+@enduml

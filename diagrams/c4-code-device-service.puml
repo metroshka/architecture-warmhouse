@@ -1,0 +1,89 @@
+@startuml C4_Code_Device_Service
+
+title Диаграмма кода Device Service
+
+class DeviceController {
+    +CreateDevice(request)
+    +GetDevice(deviceId)
+    +ListDevices(homeId)
+    +DeleteDevice(deviceId)
+    +PairDevice(request)
+}
+
+class DeviceRegistryService {
+    +RegisterDevice(ownerId, homeId, type, name)
+    +GetDevice(deviceId)
+    +ListDevices(homeId)
+    +DeleteDevice(deviceId)
+    +ChangeStatus(deviceId, status)
+}
+
+class PairingService {
+    +StartPairing(deviceId)
+    +ConfirmPairing(deviceId, pairingCode)
+    +CancelPairing(deviceId)
+}
+
+interface DeviceRepositoryInterface {
+    +Save(device)
+    +FindById(deviceId)
+    +FindByHomeId(homeId)
+    +Delete(deviceId)
+    +UpdateStatus(deviceId, status)
+}
+
+interface DeviceEventPublisherInterface {
+    +PublishDeviceCreated(device)
+    +PublishDevicePaired(device)
+    +PublishDeviceStatusChanged(deviceId, status)
+}
+
+class Device {
+    +id
+    +homeId
+    +ownerId
+    +type
+    +name
+    +status
+    +createdAt
+    +updatedAt
+}
+
+enum DeviceStatus {
+    NEW
+    PAIRING
+    ACTIVE
+    INACTIVE
+    ERROR
+}
+
+DeviceController --> DeviceRegistryService : вызывает бизнес-операции
+DeviceController --> PairingService : запускает подключение устройства
+
+DeviceRegistryService --> DeviceRepositoryInterface : сохраняет и читает устройства
+DeviceRegistryService --> DeviceEventPublisherInterface : публикует доменные события
+DeviceRegistryService --> Device : управляет сущностью
+
+PairingService --> DeviceRepositoryInterface : обновляет результат подключения
+PairingService --> DeviceEventPublisherInterface : публикует событие подключения
+
+Device --> DeviceStatus : использует статус
+
+note right of DeviceController
+REST-контроллер принимает запросы
+от API Gateway и передаёт их
+в сервисный слой.
+end note
+
+note right of DeviceRegistryService
+Сервис содержит основную бизнес-логику
+регистрации устройств и управления
+их жизненным циклом.
+end note
+
+note right of PairingService
+Сервис отвечает за самостоятельное
+подключение устройства пользователем.
+end note
+
+@enduml

@@ -1,0 +1,43 @@
+@startuml C4_Component_Device_Service
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Диаграмма компонентов Device Service
+
+Container(api_gateway, "API Gateway", "HTTP API", "Единая точка входа для пользовательских запросов.")
+ContainerQueue(message_broker, "Message Broker", "Kafka / RabbitMQ", "Асинхронный обмен событиями и командами между сервисами.")
+ContainerDb(device_db, "Device DB", "PostgreSQL", "Хранит устройства, типы устройств, статусы подключения и привязку к домам.")
+Container(integration_service, "Integration Service", "Go", "Взаимодействует с партнёрскими устройствами и внешними протоколами.")
+
+Container_Boundary(device_service, "Device Service") {
+    Component(device_api, "Device API", "REST Controller", "Принимает запросы на регистрацию, подключение, просмотр и удаление устройств.")
+    Component(device_registry, "Device Registry", "Service", "Содержит основную бизнес-логику регистрации устройств и управления жизненным циклом устройств.")
+    Component(pairing_manager, "Pairing Manager", "Service", "Обрабатывает сценарий самостоятельного подключения устройства пользователем.")
+    Component(device_type_catalog, "Device Type Catalog", "Service", "Хранит и проверяет поддерживаемые типы устройств: отопление, датчики, свет, ворота, камеры.")
+    Component(device_status_manager, "Device Status Manager", "Service", "Управляет статусами устройств: new, pairing, active, inactive, error.")
+    Component(device_event_publisher, "Device Event Publisher", "Adapter", "Публикует события об изменениях устройств в брокер сообщений.")
+    Component(device_repository, "Device Repository", "Repository", "Работает с постоянным хранилищем устройств.")
+}
+
+Rel(api_gateway, device_api, "Передаёт запросы по устройствам", "HTTP/JSON")
+Rel(device_api, device_registry, "Вызывает операции управления устройствами")
+Rel(device_api, pairing_manager, "Запускает подключение устройства")
+
+Rel(device_registry, device_type_catalog, "Проверяет поддерживаемый тип устройства")
+Rel(device_registry, device_status_manager, "Обновляет статус устройства")
+Rel(device_registry, device_repository, "Сохраняет и читает данные устройств")
+Rel(device_registry, device_event_publisher, "Передаёт события об изменениях")
+
+Rel(pairing_manager, device_type_catalog, "Проверяет тип подключаемого устройства")
+Rel(pairing_manager, device_status_manager, "Меняет статус устройства при подключении")
+Rel(pairing_manager, integration_service, "Запрашивает проверку связи с физическим устройством", "HTTP/JSON или async command")
+Rel(pairing_manager, device_repository, "Сохраняет результат подключения")
+Rel(pairing_manager, device_event_publisher, "Публикует событие подключения")
+
+Rel(device_status_manager, device_repository, "Обновляет статус устройства")
+Rel(device_repository, device_db, "Читает и записывает данные", "SQL")
+Rel(device_event_publisher, message_broker, "Публикует события device.created, device.paired, device.status.changed", "Async events")
+
+@enduml
